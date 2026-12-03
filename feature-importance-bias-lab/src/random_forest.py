@@ -38,6 +38,10 @@ def load_e00_data():
 def run_e00():
     X_train, y_train, X_test, y_test = load_e00_data()
     model = train_random_forest(X_train, y_train)
+    return evaluate_random_forest(model, X_test, y_test)
+
+
+def evaluate_random_forest(model, X_test, y_test):
     predictions = model.predict(X_test)
     positive_class_index = model.classes_.tolist().index(1)
     probabilities = model.predict_proba(X_test)[:, positive_class_index]
@@ -50,9 +54,13 @@ def run_e00():
 def run_e00_importance():
     X_train, y_train, X_test, y_test = load_e00_data()
     model = train_random_forest(X_train, y_train)
-    mdi = compare_forest_mdi(model, X_train.columns)
+    return measure_feature_importance(model, X_test, y_test).sort_values("mdi", ascending=False)
+
+
+def measure_feature_importance(model, X_test, y_test):
+    mdi = compare_forest_mdi(model, model.feature_names_in_)
     permutation = calculate_permutation_importance(model, X_test, y_test)
-    return mdi.join(permutation).sort_values("mdi", ascending=False)
+    return mdi.join(permutation)
 
 
 if __name__ == "__main__":
