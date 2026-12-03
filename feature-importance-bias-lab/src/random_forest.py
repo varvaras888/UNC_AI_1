@@ -1,9 +1,12 @@
+import argparse
 from pathlib import Path
 
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
+from .mdi import compare_forest_mdi
 from .metrics import classification_metrics
+from .permutation import calculate_permutation_importance
 
 
 def train_random_forest(X_train, y_train):
@@ -22,16 +25,19 @@ def train_random_forest(X_train, y_train):
     return model.fit(X_train, y_train)
 
 
-def run_e00():
+def load_e00_data():
     data_dir = Path(__file__).resolve().parents[1] / "data" / "processed"
     train = pd.read_csv(data_dir / "framingham_train.csv")
     test = pd.read_csv(data_dir / "framingham_test.csv")
     target = "TenYearCHD"
     X_train = train.drop(columns=target)
     X_test = test.loc[:, X_train.columns]
-    y_test = test[target]
+    return X_train, train[target], X_test, test[target]
 
-    model = train_random_forest(X_train, train[target])
+
+def run_e00():
+    X_train, y_train, X_test, y_test = load_e00_data()
+    model = train_random_forest(X_train, y_train)
     predictions = model.predict(X_test)
     positive_class_index = model.classes_.tolist().index(1)
     probabilities = model.predict_proba(X_test)[:, positive_class_index]
@@ -41,7 +47,21 @@ def run_e00():
     return scores
 
 
+def run_e00_importance():
+    X_train, y_train, X_test, y_test = load_e00_data()
+    model = train_random_forest(X_train, y_train)
+    mdi = compare_forest_mdi(model, X_train.columns)
+    permutation = calculate_permutation_importance(model, X_test, y_test)
+    return mdi.join(permutation).sort_values("mdi", ascending=False)
+
+
 if __name__ == "__main__":
-    print("E00 — Framingham baseline")
-    for metric, score in run_e00().items():
-        print(f"{metric}: {score:.4f}")
+    parser = argparse.ArgumentParser(description="Run the E00 Framingham baseline.")
+    parser.add_argument("--importance", action="store_true", help="Show MDI and permutation importance.")
+    args = parser.parse_args()
+    if args.importance:
+        print(run_e00_importance().to_string(float_format=lambda value: f"{value:.6g}"))
+    else:
+        print("E00 — Framingham baseline")
+        for metric, score in run_e00().items():
+            print(f"{metric}: {score:.4f}")
