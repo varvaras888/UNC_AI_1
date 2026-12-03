@@ -3,9 +3,9 @@
 Run from the project root:
     python src/prepare_heart_disease.py
 
-All imputers are fitted on the training partition only. Synthetic features are
-created deterministically from age (or independent random noise) before applying
-the same stratified split to every experiment.
+Imputation statistics, synthetic-feature parameters, and quantile boundaries are
+fitted on the training partition only. The fitted transformation is then applied
+to the test partition without refitting.
 """
 from __future__ import annotations
 
@@ -89,57 +89,114 @@ def apply_imputer(X: pd.DataFrame, fill_values: dict[str, float]) -> pd.DataFram
     return result.astype(float)
 
 
-def _quantile_categories(values: np.ndarray, cardinality: int) -> np.ndarray:
-    """Create balanced integer categories while preserving latent ordering."""
-    order = pd.Series(values).rank(method="first").to_numpy(dtype=float) - 1.0
-    categories = np.floor(order * cardinality / len(values)).astype(int)
-    return np.clip(categories, 0, cardinality - 1)
+def _fit_quantile_boundaries(values: np.ndarray, cardinality: int) -> np.ndarray:
+    """Fit deterministic, balanced category boundaries on training values."""
+    ordered = np.sort(np.asarray(values, dtype=float))
+    if len(ordered) < cardinality:
+        raise ValueError("Для заданной кардинальности недостаточно обучающих наблюдений")
+    # Midpoints between adjacent sorted values avoid assigning a training value
+    # to the wrong side of a boundary and produce all requested train categories.
+    cut_positions = [int(np.floor(i * len(ordered) / cardinality)) for i in range(1, cardinality)]
+    boundaries = [(ordered[pos - 1] + ordered[pos]) / 2.0 for pos in cut_positions]
+    return np.asarray(boundaries, dtype=float)
+
+
+def _apply_quantile_boundaries(values: np.ndarray, boundaries: np.ndarray) -> np.ndarray:
+    """Apply previously fitted boundaries; this function never fits on input."""
+    return np.digitize(np.asarray(values, dtype=float), boundaries, right=False).astype("int64")
+
+
+def _correlation(age: np.ndarray, feature: np.ndarray) -> float:
+    if len(age) < 2 or np.std(age) == 0 or np.std(feature) == 0:
+        return float("nan")
+    return float(np.corrcoef(age, feature)[0, 1])
 
 
 def make_correlated_feature(
-    age: pd.Series,
+    age_train: pd.Series,
+    age_test: pd.Series,
     cardinality: int,
     target_correlation: float,
     seed: int,
-) -> tuple[pd.Series, dict[str, float]]:
-    """Find the closest achievable Pearson correlation for an ordinal feature.
+) -> tuple[pd.Series, pd.Series, dict[str, Any]]:
+    """Fit an ordinal feature on train and transform test using train-only state.
 
-    A fixed Gaussian noise vector and a 1001-point search make the result
-    reproducible. For low cardinality, the requested correlation may be
-    mathematically unattainable; metadata records the achieved value/error.
+    Alpha, age standardization parameters, and category boundaries are selected
+    using training rows only. Test rows receive independent seeded noise and are
+    assigned to the already-fitted training boundaries.
     """
     if cardinality < 2:
         raise ValueError("cardinality must be >= 2")
+    if cardinality > len(age_train):
+        raise ValueError("cardinality cannot exceed the number of training rows")
     if not 0 <= target_correlation < 1:
         raise ValueError("target_correlation must be in [0, 1)")
-    age_values = age.to_numpy(dtype=float)
-    age_std = age_values.std()
-    if age_std == 0:
-        raise ValueError("age has no variance")
-    age_z = (age_values - age_values.mean()) / age_std
-    noise = np.random.default_rng(seed).normal(size=len(age_values))
 
-    best_feature: np.ndarray | None = None
+    train_values = age_train.to_numpy(dtype=float)
+    test_values = age_test.to_numpy(dtype=float)
+    age_mean = float(train_values.mean())
+    age_std = float(train_values.std())
+    if age_std == 0:
+        raise ValueError("age has no variance in training data")
+    age_train_z = (train_values - age_mean) / age_std
+    age_test_z = (test_values - age_mean) / age_std
+
+    rng = np.random.default_rng(seed)
+    noise_train = rng.normal(size=len(train_values))
+    noise_test = rng.normal(size=len(test_values))
+
     best_alpha = 0.0
+    best_train_feature: np.ndarray | None = None
+    best_boundaries: np.ndarray | None = None
     best_corr = float("nan")
     best_error = float("inf")
+
     for alpha in np.linspace(0.0, 1.0, 1001):
-        latent = alpha * age_z + np.sqrt(max(0.0, 1.0 - alpha**2)) * noise
-        feature = _quantile_categories(latent, cardinality)
-        corr = float(np.corrcoef(age_values, feature)[0, 1])
-        error = abs(corr - target_correlation)
+        latent_train = alpha * age_train_z + np.sqrt(max(0.0, 1.0 - alpha**2)) * noise_train
+        boundaries = _fit_quantile_boundaries(latent_train, cardinality)
+        train_feature = _apply_quantile_boundaries(latent_train, boundaries)
+        train_corr = _correlation(train_values, train_feature)
+        error = abs(train_corr - target_correlation)
         if error < best_error:
-            best_feature, best_alpha, best_corr, best_error = feature, float(alpha), corr, error
-    assert best_feature is not None
-    info = {
+            best_alpha = float(alpha)
+            best_train_feature = train_feature
+            best_boundaries = boundaries
+            best_corr = train_corr
+            best_error = error
+
+    assert best_train_feature is not None and best_boundaries is not None
+    latent_test = (
+        best_alpha * age_test_z
+        + np.sqrt(max(0.0, 1.0 - best_alpha**2)) * noise_test
+    )
+    test_feature = _apply_quantile_boundaries(latent_test, best_boundaries)
+
+    train_cardinality = int(np.unique(best_train_feature).size)
+    test_cardinality = int(np.unique(test_feature).size)
+    test_corr = _correlation(test_values, test_feature)
+    info: dict[str, Any] = {
         "target_correlation": float(target_correlation),
-        "achieved_correlation": best_corr,
-        "absolute_error": best_error,
         "latent_alpha": best_alpha,
         "requested_cardinality": int(cardinality),
-        "achieved_cardinality": int(np.unique(best_feature).size),
+        "age_standardization": {"train_mean": age_mean, "train_std": age_std},
+        "train": {
+            "achieved_cardinality": train_cardinality,
+            "achieved_correlation": best_corr,
+            "absolute_error": best_error,
+        },
+        "test": {
+            "achieved_cardinality": test_cardinality,
+            "achieved_correlation": test_corr,
+            "absolute_error": abs(test_corr - target_correlation),
+        },
+        "fit_partition": "train only",
+        "test_transform": "training mean/std and training-fitted category boundaries",
     }
-    return pd.Series(best_feature, index=age.index, dtype="int64"), info
+    return (
+        pd.Series(best_train_feature, index=age_train.index, dtype="int64"),
+        pd.Series(test_feature, index=age_test.index, dtype="int64"),
+        info,
+    )
 
 
 def make_noise_feature(length: int, cardinality: int, seed: int) -> pd.Series:
@@ -168,7 +225,7 @@ def save_experiment(
     y.iloc[train_idx].reset_index(drop=True).to_frame(TARGET).to_csv(folder / "y_train.csv", index=False)
     y.iloc[test_idx].reset_index(drop=True).to_frame(TARGET).to_csv(folder / "y_test.csv", index=False)
     (folder / "metadata.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(metadata, ensure_ascii=False, indent=2, allow_nan=True), encoding="utf-8"
     )
 
 
@@ -180,7 +237,6 @@ def main() -> None:
 
     raw = load_raw_data(raw_path)
     X_raw = raw.drop(columns=[TARGET]).copy()
-    # Binary target: 0 = no diagnosed heart disease; 1 = num in {1,2,3,4}.
     y = (raw[TARGET].astype(int) > 0).astype("int64").rename(TARGET)
     train_idx, test_idx = split_indices(y)
 
@@ -228,66 +284,105 @@ def main() -> None:
     for card_idx, cardinality in enumerate(CARDINALITIES):
         for corr_idx, target_corr in enumerate(CORRELATIONS):
             experiment_id = f"E{card_idx * len(CORRELATIONS) + corr_idx + 1:02d}"
-            feature, corr_info = make_correlated_feature(
-                raw["age"], cardinality, target_corr,
+            train_feature, test_feature, corr_info = make_correlated_feature(
+                raw["age"].iloc[train_idx],
+                raw["age"].iloc[test_idx],
+                cardinality,
+                target_corr,
                 SEED + cardinality * 100 + int(target_corr * 1000),
             )
+            feature = pd.Series(index=raw.index, dtype="int64")
+            feature.iloc[train_idx] = train_feature.to_numpy()
+            feature.iloc[test_idx] = test_feature.to_numpy()
+            feature_name = f"synthetic_age_corr_c{cardinality}_r{target_corr:.1f}"
             X_exp = X_imputed.copy()
-            X_exp[f"synthetic_age_corr_c{cardinality}_r{target_corr:.1f}"] = feature.to_numpy()
+            X_exp[feature_name] = feature.astype("int64")
             metadata = {
                 **base_metadata,
                 "experiment": experiment_id,
                 "synthetic_feature": "ordinal feature generated from age",
-                "synthetic_feature_name": f"synthetic_age_corr_c{cardinality}_r{target_corr:.1f}",
+                "synthetic_feature_name": feature_name,
                 "synthetic_feature_correlation": corr_info,
             }
             save_experiment(output_dir, experiment_id, X_exp, y, train_idx, test_idx, metadata)
-            experiment_summary.append({"experiment": experiment_id, "cardinality": cardinality, **corr_info})
+            experiment_summary.append({
+                "experiment": experiment_id,
+                "requested_cardinality": cardinality,
+                "target_correlation": target_corr,
+                "latent_alpha": corr_info["latent_alpha"],
+                "train_achieved_cardinality": corr_info["train"]["achieved_cardinality"],
+                "train_achieved_correlation": corr_info["train"]["achieved_correlation"],
+                "train_absolute_error": corr_info["train"]["absolute_error"],
+                "test_achieved_cardinality": corr_info["test"]["achieved_cardinality"],
+                "test_achieved_correlation": corr_info["test"]["achieved_correlation"],
+                "test_absolute_error": corr_info["test"]["absolute_error"],
+            })
 
     noise_summary: list[dict[str, Any]] = []
     for index, cardinality in enumerate(CARDINALITIES, start=1):
         experiment_id = f"N{index:02d}"
         noise = make_noise_feature(len(raw), cardinality, SEED + 9000 + cardinality)
         X_exp = X_imputed.copy()
-        X_exp[f"independent_noise_c{cardinality}"] = noise.to_numpy()
-        noise_corr = float(np.corrcoef(raw["age"].to_numpy(dtype=float), noise.to_numpy(dtype=float))[0, 1])
+        feature_name = f"independent_noise_c{cardinality}"
+        X_exp[feature_name] = noise.to_numpy()
+        noise_corr_train = _correlation(
+            raw["age"].iloc[train_idx].to_numpy(dtype=float), noise.iloc[train_idx].to_numpy()
+        )
+        noise_corr_test = _correlation(
+            raw["age"].iloc[test_idx].to_numpy(dtype=float), noise.iloc[test_idx].to_numpy()
+        )
         metadata = {
             **base_metadata,
             "experiment": experiment_id,
             "synthetic_feature": "independent categorical noise",
-            "synthetic_feature_name": f"independent_noise_c{cardinality}",
+            "synthetic_feature_name": feature_name,
             "requested_cardinality": cardinality,
-            "achieved_cardinality": int(noise.nunique()),
-            "observed_pearson_correlation_with_age": noise_corr,
+            "train_achieved_cardinality": int(noise.iloc[train_idx].nunique()),
+            "test_achieved_cardinality": int(noise.iloc[test_idx].nunique()),
+            "train_correlation_with_age": noise_corr_train,
+            "test_correlation_with_age": noise_corr_test,
             "random_state": SEED + 9000 + cardinality,
         }
         save_experiment(output_dir, experiment_id, X_exp, y, train_idx, test_idx, metadata)
-        noise_summary.append({"experiment": experiment_id, "cardinality": cardinality, "correlation_with_age": noise_corr})
+        noise_summary.append({
+            "experiment": experiment_id,
+            "requested_cardinality": cardinality,
+            "train_achieved_cardinality": int(noise.iloc[train_idx].nunique()),
+            "test_achieved_cardinality": int(noise.iloc[test_idx].nunique()),
+            "train_correlation_with_age": noise_corr_train,
+            "test_correlation_with_age": noise_corr_test,
+        })
 
     summary = {
         **base_metadata,
         "experiments": experiment_summary,
         "noise_experiments": noise_summary,
-        "note": "For low-cardinality features, some requested Pearson correlations may be unattainable; use achieved_correlation and absolute_error.",
+        "synthetic_feature_fit_partition": "train only",
+        "note": "For test rows, training-fitted alpha, age standardization and category boundaries are reused without refitting. Test cardinality and correlation are measured independently.",
     }
     (output_dir / "preparation_metadata.json").write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=True), encoding="utf-8"
     )
-    pd.DataFrame(experiment_summary).to_csv(output_dir / "synthetic_experiments_summary.csv", index=False)
-    pd.DataFrame(noise_summary).to_csv(output_dir / "noise_experiments_summary.csv", index=False)
+    pd.DataFrame(experiment_summary).to_csv(
+        output_dir / "synthetic_experiments_summary.csv", index=False
+    )
+    pd.DataFrame(noise_summary).to_csv(
+        output_dir / "noise_experiments_summary.csv", index=False
+    )
 
     print("Heart Disease preparation completed.")
     print(f"Rows: {len(raw)} | train: {len(train_idx)} | test: {len(test_idx)}")
     print(f"Missing values before imputation: {base_metadata['missing_values_before_imputation']}")
-    print(f"Experiments: E00, E01-E09, N01-N03")
+    print("Experiments: E00, E01-E09, N01-N03")
     print(f"Output: {output_dir.relative_to(project_root)}")
-    print("Achieved correlations:")
+    print("Synthetic feature metrics (train / test):")
     for item in experiment_summary:
         print(
-            f"  {item['experiment']}: cardinality={item['cardinality']}, "
-            f"target={item['target_correlation']:.1f}, "
-            f"achieved={item['achieved_correlation']:.3f}, "
-            f"error={item['absolute_error']:.3f}"
+            f"  {item['experiment']}: card={item['requested_cardinality']} | "
+            f"train card={item['train_achieved_cardinality']}, "
+            f"corr={item['train_achieved_correlation']:.3f} | "
+            f"test card={item['test_achieved_cardinality']}, "
+            f"corr={item['test_achieved_correlation']:.3f}"
         )
 
 

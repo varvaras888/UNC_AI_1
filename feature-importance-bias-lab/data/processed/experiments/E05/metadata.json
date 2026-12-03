@@ -55,10 +55,23 @@
   "synthetic_feature_name": "synthetic_age_corr_c10_r0.5",
   "synthetic_feature_correlation": {
     "target_correlation": 0.5,
-    "achieved_correlation": 0.5006168044957165,
-    "absolute_error": 0.0006168044957165497,
-    "latent_alpha": 0.544,
+    "latent_alpha": 0.524,
     "requested_cardinality": 10,
-    "achieved_cardinality": 10
+    "age_standardization": {
+      "train_mean": 54.549586776859506,
+      "train_std": 8.978372765440131
+    },
+    "train": {
+      "achieved_cardinality": 10,
+      "achieved_correlation": 0.49757178176364486,
+      "absolute_error": 0.0024282182363551397
+    },
+    "test": {
+      "achieved_cardinality": 10,
+      "achieved_correlation": 0.6271569491515,
+      "absolute_error": 0.1271569491515
+    },
+    "fit_partition": "train only",
+    "test_transform": "training mean/std and training-fitted category boundaries"
   }
 }
