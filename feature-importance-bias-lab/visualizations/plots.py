@@ -1,80 +1,96 @@
 from pathlib import Path
-
+import argparse
 import pandas as pd
-import plotly.express as px
+import plotly.graph_objects as go
+import matplotlib.pyplot as plt
 
-RESULTS = Path(__file__).resolve().parents[1] / "experiments" / "results.csv"
-METHODS = {"mdi": "MDI", "pi": "Permutation Importance", "mdi_oob": "MDI-OOB"}
-SCORES = {"mdi": "mdi", "pi": "pi_mean", "mdi_oob": "mdi_oob"}
-UNITS = {"mdi": "Нормированное уменьшение нечистоты",
-         "pi": "Среднее падение ROC-AUC", "mdi_oob": "Вклад на OOB"}
-METRICS = ("ROC-AUC", "Average Precision", "Accuracy", "Precision", "Recall", "F1-score",
-           "OOB Accuracy")
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CSV = ROOT / "data" / "results.csv"
+METHODS = {
+    "mdi": ("MDI", "mdi", "Нормированное уменьшение нечистоты Gini"),
+    "pi": ("Permutation Importance", "pi_mean", "Среднее падение ROC-AUC"),
+    "mdi_oob": ("MDI-OOB", "mdi_oob", "Средний знаковый вклад на OOB"),
+}
 
+def make_plots(csv_path: Path, output: Path, experiment: str = "E04"):
+    df = pd.read_csv(csv_path)
+    output.mkdir(parents=True, exist_ok=True)
+    runs = df.drop_duplicates("experiment_id").set_index("experiment_id")
+    selected = df[df.experiment_id.eq(experiment)].copy()
 
-def summary(results):
-    return results.drop_duplicates("experiment_id").set_index("experiment_id")
-
-
-def figures(results, experiment, method, metric):
-    runs = summary(results)
-    scores = SCORES[method]
-    selected = results.loc[results.experiment_id.eq(experiment)].sort_values(scores)
-    importance = px.bar(
-        selected, x=scores, y="feature", orientation="h",
-        error_x="pi_std" if method == "pi" else None,
-        title=f"{experiment} · {METHODS[method]}",
-        labels={scores: UNITS[method], "feature": "Признак"},
+    # 1. Feature importance for selected experiment; each method has its own scale.
+    fig = go.Figure()
+    for key, (label, col, unit) in METHODS.items():
+        d = selected.sort_values(col)
+        fig.add_trace(go.Bar(
+            x=d[col], y=d.feature, orientation="h", name=label,
+            error_x=dict(type="data", array=d["pi_std"] if key == "pi" else None,
+                         visible=(key == "pi")),
+            hovertemplate=f"Признак: %{{y}}<br>Оценка: %{{x:.4f}}<extra>{label}</extra>"
+        ))
+    fig.update_layout(
+        title=f"{experiment}: важность исходных признаков",
+        xaxis_title="Оценка важности (шкалы методов различаются)",
+        yaxis_title="Исходный признак", barmode="group", height=720
     )
-    importance.add_vline(x=0, line_color="#666")
+    fig.write_html(output/"01_importance.html", include_plotlyjs="cdn")
 
-    grid = runs.loc[runs.index.str.fullmatch(r"E0[1-9]")].reset_index()
-    heatmaps = []
-    for suffix, title, color_range in (
-        ("mean_absolute_rank_shift", "Средний абсолютный сдвиг ранга", None),
-        ("spearman", "Корреляция рангов Спирмена", [-1, 1]),
-    ):
-        values = grid.pivot(index="requested_cardinality", columns="requested_correlation",
-                            values=f"{method}_{suffix}").sort_index()
-        labels = grid.assign(label=grid.apply(
-            lambda row: f"{row.experiment_id}<br>r train = {row.train_correlation_with_age:.3f}",
-            axis=1,
-        )).pivot(index="requested_cardinality", columns="requested_correlation", values="label")
-        chart = px.imshow(
-            values, aspect="auto", range_color=color_range,
-            color_continuous_scale="RdBu" if color_range else "Blues",
-            labels={"x": "Заданная корреляция с age", "y": "Заданная кардинальность",
-                    "color": title},
-            title=f"{title} · {METHODS[method]}",
+    # 2 and 3. Rank shift and Spearman heatmaps with method selector.
+    grid = runs.loc[[f"E0{i}" for i in range(1, 10)]].reset_index()
+    for suffix, title, colorscale, zmin, zmax in [
+        ("mean_absolute_rank_shift", "Средний абсолютный сдвиг ранга", "Blues", None, None),
+        ("spearman", "Корреляция рангов Спирмена", "RdBu", -1, 1),
+    ]:
+        fig = go.Figure()
+        for key, (label, _, _) in METHODS.items():
+            vals = grid.pivot(index="requested_cardinality",
+                              columns="requested_correlation",
+                              values=f"{key}_{suffix}").sort_index()
+            fig.add_trace(go.Heatmap(
+                z=vals.values, x=vals.columns.astype(str),
+                y=vals.index.astype(int).astype(str), colorscale=colorscale,
+                zmin=zmin, zmax=zmax, visible=(key == "mdi"),
+                text=vals.round(3).values, texttemplate="%{text}",
+                colorbar=dict(title=title),
+                hovertemplate=f"Кардинальность: %{{y}}<br>Заданная корреляция: %{{x}}<br>Значение: %{{z:.3f}}<extra>{label}</extra>"
+            ))
+        buttons = []
+        for key, (label, _, _) in METHODS.items():
+            buttons.append(dict(
+                label=label, method="update",
+                args=[{"visible": [m == key for m in METHODS]},
+                      {"title": f"{title} — {label}"}]
+            ))
+        fig.update_layout(
+            title=f"{title} — MDI", xaxis_title="Заданная корреляция с age",
+            yaxis_title="Заданная кардинальность",
+            updatemenus=[dict(type="dropdown", x=1.02, y=1, buttons=buttons)],
+            height=560
         )
-        chart.update_traces(
-            customdata=labels.reindex_like(values).to_numpy(),
-            texttemplate="%{customdata}<br>%{z:.3f}",
-            hovertemplate="%{customdata}<br>Заданное r: %{x}<br>Кардинальность: %{y}"
-                          "<br>Значение: %{z:.3f}<extra></extra>",
-        )
-        chart.update_xaxes(tickvals=values.columns.tolist())
-        chart.update_yaxes(tickvals=values.index.tolist())
-        heatmaps.append(chart)
+        filename = "02_rank_shift.html" if suffix.startswith("mean") else "03_spearman.html"
+        fig.write_html(output/filename, include_plotlyjs="cdn")
 
-    noise = results.loc[results.experiment_id.str.startswith("N")
-                        & results.feature.eq(results.configuration)].sort_values("train_cardinality")
-    control = px.bar(
-        noise, x="experiment_id", y=scores, error_y="pi_std" if method == "pi" else None,
-        hover_data=["train_cardinality", "test_cardinality"], title=f"Шумовой контроль · {METHODS[method]}",
-        labels={"experiment_id": "Эксперимент", scores: UNITS[method],
-                "train_cardinality": "Уникальных значений в train",
-                "test_cardinality": "Уникальных значений в test"},
-    )
-    control.add_hline(y=0, line_color="#666")
+    # 4. Noise controls
+    noise = df[df.experiment_id.str.startswith("N")].copy()
+    noise = noise[noise.feature.eq(noise.configuration)].sort_values("train_cardinality")
+    fig = go.Figure()
+    for key, (label, col, _) in METHODS.items():
+        fig.add_trace(go.Bar(
+            x=noise.experiment_id, y=noise[col], name=label,
+            error_y=dict(type="data", array=noise["pi_std"] if key == "pi" else None,
+                         visible=(key == "pi")),
+            hovertemplate=f"Эксперимент: %{{x}}<br>Оценка: %{{y:.4f}}<extra>{label}</extra>"
+        ))
+    fig.update_layout(title="Важность независимого шумового признака",
+                      xaxis_title="Шумовой эксперимент",
+                      yaxis_title="Оценка (шкалы методов различаются)",
+                      barmode="group", height=520)
+    fig.write_html(output/"04_noise_controls.html", include_plotlyjs="cdn")
 
-    quality = px.scatter(
-        runs.reset_index(), x="experiment_id", y=metric, title=f"Качество модели · {metric}",
-        labels={"experiment_id": "Эксперимент"},
-    )
-    quality.add_hline(y=runs.at["E00", metric], line_dash="dash", annotation_text="E00")
-    quality.update_yaxes(range=[0, 1.02])
-    return {
-        "importance": importance, "rank-shift": heatmaps[0], "spearman": heatmaps[1],
-        "noise": control, "quality": quality,
-    }
+    # 5. Model quality
+    metrics = ["ROC-AUC", "Average Precision", "Accuracy", "Precision", "Recall", "F1-score"]
+    ids = ["E00"] + [f"E0{i}" for i in range(1, 10)]
+    q = runs.loc[ids, metrics].reset_index()
+    fig = go.Figure()
+    for metric in metrics:
+        fig.add_trace(go.Scatter(x=q.experiment_id, y=q[metric],
