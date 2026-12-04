@@ -1,0 +1,4 @@
+experiment,requested_cardinality,train_achieved_cardinality,test_achieved_cardinality,train_correlation_with_age,test_correlation_with_age
+N01,2,2,2,0.11593742984538769,0.1052054034485817
+N02,10,10,10,0.023899435528304532,0.13133547511114202
+N03,50,50,37,-0.016784747392803574,-0.06227247636048256

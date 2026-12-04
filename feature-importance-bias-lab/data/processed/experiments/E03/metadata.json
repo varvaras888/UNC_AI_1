@@ -1,0 +1,77 @@
+{
+  "dataset": "UCI Heart Disease - processed Cleveland",
+  "source_file": "data/raw/processed.cleveland.data",
+  "n_rows": 303,
+  "n_original_features": 13,
+  "target_definition": "num > 0 -> 1 (disease); num == 0 -> 0 (no disease)",
+  "target_original_values": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "test_size": 0.2,
+  "random_state": 42,
+  "stratified": true,
+  "train_rows": 242,
+  "test_rows": 61,
+  "class_distribution_full": {
+    "0": 164,
+    "1": 139
+  },
+  "class_distribution_train": {
+    "0": 131,
+    "1": 111
+  },
+  "class_distribution_test": {
+    "0": 33,
+    "1": 28
+  },
+  "missing_values_before_imputation": {
+    "ca": 4,
+    "thal": 2
+  },
+  "imputation_fit_partition": "train only",
+  "imputation_values": {
+    "age": 56.0,
+    "trestbps": 130.0,
+    "chol": 244.5,
+    "thalach": 153.5,
+    "oldpeak": 0.8,
+    "sex": 1.0,
+    "cp": 4.0,
+    "fbs": 0.0,
+    "restecg": 0.0,
+    "exang": 0.0,
+    "slope": 1.0,
+    "ca": 0.0,
+    "thal": 3.0
+  },
+  "categorical_imputation": "training mode",
+  "continuous_imputation": "training median",
+  "experiment": "E03",
+  "synthetic_feature": "ordinal feature generated from age",
+  "synthetic_feature_name": "synthetic_age_corr_c2_r0.8",
+  "synthetic_feature_correlation": {
+    "target_correlation": 0.8,
+    "latent_alpha": 0.9580000000000001,
+    "requested_cardinality": 2,
+    "age_standardization": {
+      "train_mean": 54.549586776859506,
+      "train_std": 8.978372765440131
+    },
+    "train": {
+      "achieved_cardinality": 2,
+      "achieved_correlation": 0.8031236828803479,
+      "absolute_error": 0.003123682880347811
+    },
+    "test": {
+      "achieved_cardinality": 2,
+      "achieved_correlation": 0.808143762305106,
+      "absolute_error": 0.00814376230510594
+    },
+    "fit_partition": "train only",
+    "test_transform": "training mean/std and training-fitted category boundaries"
+  }
+}
