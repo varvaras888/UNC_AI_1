@@ -3,12 +3,26 @@
 `experiments/results.csv` скопирован из ветки [ml-engineer-assistant, ревизия 334a4d4](https://github.com/varvaras888/UNC_AI_1/tree/334a4d4da054b285cbe06b59eec51c741babde7f/feature-importance-bias-lab).
 В таблице одна строка на признак и эксперимент. Метрики качества повторяются для каждого признака, поэтому график качества берёт одну строку на эксперимент.
 
+## Готовые графики
+
+На GitHub откройте нужный файл, скачайте его кнопкой **Download raw file** и откройте в браузере. Каждый HTML-файл содержит всё необходимое для просмотра без интернета.
+
+| График | Что показано |
+| --- | --- |
+| [Важность признаков](exported-charts/importance.html) | Permutation Importance (PI) для эксперимента E04 |
+| [Сдвиг рангов](exported-charts/rank-shift.html) | Средний абсолютный сдвиг рангов PI относительно E00 в девяти конфигурациях |
+| [Корреляция рангов](exported-charts/spearman.html) | Коэффициент Спирмена для рангов PI относительно E00 в тех же конфигурациях |
+| [Шумовой контроль](exported-charts/noise.html) | PI шумового признака в N01–N03 |
+| [Качество модели](exported-charts/quality.html) | ROC-AUC для всех 13 экспериментов, пунктир показывает уровень E00 |
+
+Для выбора других экспериментов, методов важности и метрик запустите Streamlit или экспортируйте графики с нужными параметрами.
+
 Из каталога `feature-importance-bias-lab`:
 
 ```powershell
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
-python -m visualizations.export exported-charts --experiment E04 --method pi --metric ROC-AUC
+python -m visualizations.export visualizations/exported-charts --experiment E04 --method pi --metric ROC-AUC
 ```
 
 Экспорт создаёт пять самостоятельных интерактивных HTML-файлов. Построение использует сохранённый CSV. Для пересчёта исходных результатов в отдельной копии указанной ML-ревизии из каталога проекта запустите `python -m src.run_experiments` после установки зависимостей этой ревизии. Она содержит подготовленные выборки.
