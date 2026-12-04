@@ -1,0 +1,163 @@
+{
+  "dataset": "UCI Heart Disease - processed Cleveland",
+  "source_file": "data/raw/processed.cleveland.data",
+  "n_rows": 303,
+  "n_original_features": 13,
+  "target_definition": "num > 0 -> 1 (disease); num == 0 -> 0 (no disease)",
+  "target_original_values": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "test_size": 0.2,
+  "random_state": 42,
+  "stratified": true,
+  "train_rows": 242,
+  "test_rows": 61,
+  "class_distribution_full": {
+    "0": 164,
+    "1": 139
+  },
+  "class_distribution_train": {
+    "0": 131,
+    "1": 111
+  },
+  "class_distribution_test": {
+    "0": 33,
+    "1": 28
+  },
+  "missing_values_before_imputation": {
+    "ca": 4,
+    "thal": 2
+  },
+  "imputation_fit_partition": "train only",
+  "imputation_values": {
+    "age": 56.0,
+    "trestbps": 130.0,
+    "chol": 244.5,
+    "thalach": 153.5,
+    "oldpeak": 0.8,
+    "sex": 1.0,
+    "cp": 4.0,
+    "fbs": 0.0,
+    "restecg": 0.0,
+    "exang": 0.0,
+    "slope": 1.0,
+    "ca": 0.0,
+    "thal": 3.0
+  },
+  "categorical_imputation": "training mode",
+  "continuous_imputation": "training median",
+  "experiments": [
+    {
+      "experiment": "E01",
+      "cardinality": 2,
+      "target_correlation": 0.1,
+      "achieved_correlation": 0.0948874072042247,
+      "absolute_error": 0.005112592795775306,
+      "latent_alpha": 0.037,
+      "requested_cardinality": 2,
+      "achieved_cardinality": 2
+    },
+    {
+      "experiment": "E02",
+      "cardinality": 2,
+      "target_correlation": 0.5,
+      "achieved_correlation": 0.503054141351206,
+      "absolute_error": 0.0030541413512059634,
+      "latent_alpha": 0.425,
+      "requested_cardinality": 2,
+      "achieved_cardinality": 2
+    },
+    {
+      "experiment": "E03",
+      "cardinality": 2,
+      "target_correlation": 0.8,
+      "achieved_correlation": 0.8000356719312675,
+      "absolute_error": 3.5671931267411416e-05,
+      "latent_alpha": 0.964,
+      "requested_cardinality": 2,
+      "achieved_cardinality": 2
+    },
+    {
+      "experiment": "E04",
+      "cardinality": 10,
+      "target_correlation": 0.1,
+      "achieved_correlation": 0.10040097774705006,
+      "absolute_error": 0.0004009777470500575,
+      "latent_alpha": 0.126,
+      "requested_cardinality": 10,
+      "achieved_cardinality": 10
+    },
+    {
+      "experiment": "E05",
+      "cardinality": 10,
+      "target_correlation": 0.5,
+      "achieved_correlation": 0.5006168044957165,
+      "absolute_error": 0.0006168044957165497,
+      "latent_alpha": 0.544,
+      "requested_cardinality": 10,
+      "achieved_cardinality": 10
+    },
+    {
+      "experiment": "E06",
+      "cardinality": 10,
+      "target_correlation": 0.8,
+      "achieved_correlation": 0.7999828269857306,
+      "absolute_error": 1.7173014269400433e-05,
+      "latent_alpha": 0.833,
+      "requested_cardinality": 10,
+      "achieved_cardinality": 10
+    },
+    {
+      "experiment": "E07",
+      "cardinality": 50,
+      "target_correlation": 0.1,
+      "achieved_correlation": 0.09966803757461819,
+      "absolute_error": 0.0003319624253818182,
+      "latent_alpha": 0.05,
+      "requested_cardinality": 50,
+      "achieved_cardinality": 50
+    },
+    {
+      "experiment": "E08",
+      "cardinality": 50,
+      "target_correlation": 0.5,
+      "achieved_correlation": 0.49998560444145923,
+      "absolute_error": 1.439555854076957e-05,
+      "latent_alpha": 0.47400000000000003,
+      "requested_cardinality": 50,
+      "achieved_cardinality": 50
+    },
+    {
+      "experiment": "E09",
+      "cardinality": 50,
+      "target_correlation": 0.8,
+      "achieved_correlation": 0.8008441325573226,
+      "absolute_error": 0.0008441325573225189,
+      "latent_alpha": 0.787,
+      "requested_cardinality": 50,
+      "achieved_cardinality": 50
+    }
+  ],
+  "noise_experiments": [
+    {
+      "experiment": "N01",
+      "cardinality": 2,
+      "correlation_with_age": 0.11098000245733149
+    },
+    {
+      "experiment": "N02",
+      "cardinality": 10,
+      "correlation_with_age": 0.04826927813962802
+    },
+    {
+      "experiment": "N03",
+      "cardinality": 50,
+      "correlation_with_age": -0.02716759840929905
+    }
+  ],
+  "note": "For low-cardinality features, some requested Pearson correlations may be unattainable; use achieved_correlation and absolute_error."
+}
