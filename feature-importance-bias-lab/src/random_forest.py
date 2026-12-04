@@ -5,6 +5,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
 from .mdi import compare_forest_mdi
+from .mdi_oob import calculate_mdi_oob
 from .metrics import classification_metrics
 from .permutation import calculate_permutation_importance
 
@@ -62,19 +63,23 @@ def evaluate_random_forest(model, X_test, y_test):
 def run_e00_importance(data_dir=PROCESSED_DATA_DIR):
     X_train, y_train, X_test, y_test = load_experiment_data(data_dir / "experiments" / "E00")
     model = train_random_forest(X_train, y_train)
-    return measure_feature_importance(model, X_test, y_test).sort_values("mdi", ascending=False)
+    importance = measure_feature_importance(model, X_train, y_train, X_test, y_test)
+    return importance.sort_values("mdi", ascending=False)
 
 
-def measure_feature_importance(model, X_test, y_test):
+def measure_feature_importance(model, X_train, y_train, X_test, y_test):
     mdi = compare_forest_mdi(model, model.feature_names_in_)
     permutation = calculate_permutation_importance(model, X_test, y_test)
-    return mdi.join(permutation)
+    mdi_oob = calculate_mdi_oob(model, X_train, y_train).set_index("feature")
+    return mdi.join(permutation).join(mdi_oob)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the E00 Cleveland baseline.")
     parser.add_argument("--data-dir", type=Path, default=PROCESSED_DATA_DIR, help="Prepared data directory.")
-    parser.add_argument("--importance", action="store_true", help="Show MDI and permutation importance.")
+    parser.add_argument(
+        "--importance", action="store_true", help="Show MDI, MDI-OOB, and permutation importance."
+    )
     args = parser.parse_args()
     if args.importance:
         print(run_e00_importance(args.data_dir).to_string(float_format=lambda value: f"{value:.6g}"))

@@ -31,7 +31,7 @@ def check_augmented_data(data, baseline, extra_feature):
 def evaluate_experiment(experiment_id, metadata, X_train, y_train, X_test, y_test):
     model = train_random_forest(X_train, y_train)
     scores = evaluate_random_forest(model, X_test, y_test)
-    importance = measure_feature_importance(model, X_test, y_test).reset_index()
+    importance = measure_feature_importance(model, X_train, y_train, X_test, y_test).reset_index()
     return importance.assign(experiment_id=experiment_id, **metadata, **scores)
 
 
@@ -42,7 +42,7 @@ def add_rank_comparisons(table):
     original = result["feature"].isin(baseline.index)
     original_rows = result.loc[original]
 
-    for method, score in (("mdi", "mdi"), ("pi", "pi_mean")):
+    for method, score in (("mdi", "mdi"), ("pi", "pi_mean"), ("mdi_oob", "mdi_oob")):
         result[f"{method}_rank"] = result.groupby("experiment_id")[score].rank(ascending=False)
         original_ranks = original_rows.groupby("experiment_id")[score].rank(ascending=False)
         baseline_ranks = original_rows["feature"].map(baseline[score].rank(ascending=False))
