@@ -2,6 +2,9 @@
 
 Исследование смещений (bias) в оценке важности признаков для Random Forest.
 
+Интерактивные результаты Cleveland доступны через `python -m streamlit run app.py`.
+См. [описание графиков и команды воспроизведения](visualizations/README.md).
+
 ## Методы
 - Mean Decrease Impurity (MDI)
 - Permutation Importance
