@@ -54,6 +54,8 @@
   "synthetic_feature": "independent categorical noise",
   "synthetic_feature_name": "independent_noise_c50",
   "requested_cardinality": 50,
-  "achieved_cardinality": 50,
-  "observed_pearson_correlation_with_age": -0.02716759840929905
+  "train_achieved_cardinality": 50,
+  "test_achieved_cardinality": 37,
+  "train_correlation_with_age": -0.016784747392803574,
+  "test_correlation_with_age": -0.06227247636048256
 }
