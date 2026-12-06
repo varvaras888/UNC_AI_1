@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Результаты 13 экспериментов Random Forest на данных Cleveland.">
+  <title>Feature Importance Bias Lab</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <div class="workspace">
+    <aside class="sidebar">
+      <a class="brand" href="#main"><img class="mark" src="icon.png" alt="" width="38" height="38"><span>Feature Importance<br>Bias Lab</span></a>
+      <nav class="navigation" aria-label="Эксперименты" id="experiments"></nav>
+      <p class="notation">k — число категорий<br>r — заданная корреляция</p>
+      <a class="source" href="results.csv" download>Скачать результаты CSV</a>
+    </aside>
+    <main id="main">
+      <header class="topline"><span>UCI Heart Disease / Cleveland</span><a href="#overview">Все эксперименты</a></header>
+      <section class="intro" aria-labelledby="experiment-title">
+        <div><p class="experiment-code" id="experiment-code"></p><h1 id="experiment-title">Эксперименты Cleveland</h1><p id="experiment-description"></p></div>
+        <a class="baseline-link" href="?experiment=E00" data-experiment="E00">Открыть E00</a>
+      </section>
+      <section class="metrics" id="metrics" aria-label="Качество модели"></section>
+      <div class="detail-grid">
+        <section class="panel importance" aria-labelledby="importance-title">
+          <div class="panel-heading"><div><h2 id="importance-title">Важность признаков</h2><p id="method-description"></p></div></div>
+          <div class="methods" id="methods" role="group" aria-label="Метод оценки важности"></div>
+          <div class="chart" id="chart" aria-label="График оценок признаков"></div>
+          <p class="chart-note" id="chart-note"></p>
+        </section>
+        <section class="panel stability" aria-labelledby="stability-title">
+          <h2 id="stability-title">Сравнение с E00</h2>
+          <p>Порядок 13 исходных признаков.</p>
+          <dl id="stability"></dl>
+          <div class="age-detail" id="age-detail"></div>
+        </section>
+      </div>
+      <section class="panel overview" id="overview" aria-labelledby="overview-title">
+        <div class="panel-heading"><div><h2 id="overview-title">Все эксперименты</h2><p>Выбери запуск, чтобы открыть его результаты.</p></div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Запуск</th><th scope="col">Категории train / test</th><th scope="col">Связь с возрастом на тесте</th><th scope="col">ROC-AUC</th><th scope="col">Recall</th><th scope="col">Сдвиг рангов</th></tr></thead>
+            <tbody id="overview-rows"></tbody>
+          </table>
+        </div>
+        <p class="chart-note">Сдвиг рангов указан для выбранного метода. Связь с возрастом — измеренная корреляция Пирсона.</p>
+      </section>
+      <footer><span>242 записи для обучения · 61 для теста</span><a href="https://github.com/varvaras888/UNC_AI_1/blob/334a4d4/feature-importance-bias-lab/experiments/results.csv">Источник результатов</a></footer>
+      <p class="sr-only" aria-live="polite" id="status"></p>
+    </main>
+  </div>
+  <noscript>Для выбора экспериментов включите JavaScript. <a href="results.csv" download>Скачать результаты CSV</a>.</noscript>
+</body>
+</html>
