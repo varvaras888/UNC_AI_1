@@ -13,7 +13,7 @@ from .permutation import calculate_permutation_importance
 PROCESSED_DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 
 
-def train_random_forest(X_train, y_train):
+def train_random_forest(X_train, y_train, *, seed=42):
     model = RandomForestClassifier(
         n_estimators=100,
         criterion="gini",
@@ -23,10 +23,13 @@ def train_random_forest(X_train, y_train):
         max_features="sqrt",
         bootstrap=True,
         oob_score=True,
-        random_state=42,
+        random_state=seed,
         n_jobs=-1,
     )
-    return model.fit(X_train, y_train)
+    model.fit(X_train, y_train)
+    # Cleveland predictions are small and PI calls predict repeatedly.
+    model.n_jobs = 1
+    return model
 
 
 def load_experiment_data(experiment_dir):
@@ -69,7 +72,7 @@ def run_e00_importance(data_dir=PROCESSED_DATA_DIR):
 
 def measure_feature_importance(model, X_train, y_train, X_test, y_test):
     mdi = compare_forest_mdi(model, model.feature_names_in_)
-    permutation = calculate_permutation_importance(model, X_test, y_test)
+    permutation = calculate_permutation_importance(model, X_test, y_test, random_state=model.random_state)
     mdi_oob = calculate_mdi_oob(model, X_train, y_train).set_index("feature")
     return mdi.join(permutation).join(mdi_oob)
 
