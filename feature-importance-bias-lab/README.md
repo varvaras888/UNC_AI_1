@@ -36,6 +36,11 @@ source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 python src/prepare_heart_disease.py
 python -m unittest discover -s tests -v
+```
+
+Настройки леса, команды повторных прогонов и структура итогового CSV описаны в
+[документации экспериментов](experiments/README.md).
+
 ## Ограничения
 
 Датасет используется для исследования методов машинного обучения. Результаты не являются медицинскими рекомендациями или диагностикой.
