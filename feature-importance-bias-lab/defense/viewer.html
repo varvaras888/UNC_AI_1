@@ -1,0 +1,78 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ellevater • Лаборатория важности признаков</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142d39;background:#f6f5ef;font:clamp(16px,1.7vw,34px)/1.34 "Segoe UI",sans-serif}main{max-width:76em;margin:auto;padding:3vh 6vw;min-height:100dvh;display:flex;flex-direction:column}header,footer,.row{display:flex;align-items:center;gap:1em;flex-wrap:wrap}header,footer{font-size:.77em;color:#385364}header{padding-bottom:1em;border-bottom:1px solid #aebcb9}header strong{letter-spacing:.13em;color:#07695e}select,button{font:inherit;border:1px solid #a5b6b5;background:transparent;color:inherit;padding:.43em .74em;border-radius:.34em;cursor:pointer;max-width:100%}button:hover,button[aria-pressed=true],#next{background:#075d56;color:white}button:disabled{opacity:.35}header select{margin-left:auto;max-width:52vw}article{margin:auto 0;padding:1em 0}h1{font-size:clamp(30px,min(3.65vw,6.1vh),85px);letter-spacing:-.035em;line-height:1.09;margin:0 0 .72em;max-width:27em}h2{font-size:1.5em;margin:.4em 0}b,a{color:#00695d}p{margin:.75em 0;max-width:60em}small{display:block;color:#465c63;font-size:.81em;margin-top:.85em}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.6em 0}td,th{text-align:left;padding:.43em .55em;border-bottom:1px solid #bac8c5}th{font-size:.8em;color:#3c5960}td:first-child{font-weight:600}tr:last-child td{border-bottom:0}.hero{font:bold 4.7em/1.1 Georgia;color:#b34831;letter-spacing:-.05em}.bar{height:.82em;background:#108475;display:inline-block}.track{flex:1;background:#e2e8e4;line-height:0}.num{width:5em;font-variant-numeric:tabular-nums}.row{margin:.65em 0}.row label{min-width:9em}.controls{font-size:.83em;display:flex;gap:.45em;flex-wrap:wrap}.heat td:not(:first-child){cursor:pointer;text-align:center;border:3px solid #f6f5ef}.heat th{text-align:center}.heat button{border:0;width:100%;padding:.08em}footer{border-top:1px solid #aebcb9;padding-top:1em}#back{margin-left:auto}progress{width:100%;height:4px;accent-color:#087568}aside{background:#e2ede6;padding:1em;font-size:.88em;margin:1em 0}#detail{min-height:2.6em}a{overflow-wrap:anywhere}button:focus-visible{outline:3px solid #d86a38}
+@media(max-width:720px){main{padding:1em}header select{max-width:100%;width:100%}table{font-size:.83em}td,th{padding:.35em .2em}.row{gap:.4em}.row label{min-width:7em}.hero{font-size:3.4em}footer{gap:.45em}#back{margin:0}article{overflow-x:auto}}
+</style>
+<main><header><strong>ELLEVATER</strong> УНЦ ИИ 1 <select id="jump" aria-label="Раздел"></select></header>
+<article><h1 id="heading"></h1><div id="view"></div><aside id="notes" hidden></aside></article>
+<progress id="progress" max="17"></progress>
+<footer><span id="counter"></span><button id="speak">Текст речи</button><button id="full">На весь экран</button><button id="back">← Назад</button><button id="next">Далее →</button></footer></main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id), fmt=(x,n=1)=>Number(x).toFixed(n).replace('.',',');
+const table=(heads,rows,cls='')=>'<table class="'+cls+'"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const bar=(label,value,width)=>'<div class="row"><label>'+label+'</label><span class="track"><span class="bar" style="width:'+width+'%"></span></span><b class="num">'+value+'</b></div>';
+const link=(url,text)=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>';
+const repo='https://github.com/varvaras888/UNC_AI_1';
+const ks=[2,10,50],methods={mdi:'MDI',pi:'PI',mdi_oob:'MDI-OOB'};
+const metric=(id,m='mdi')=>data.methods.find(r=>r.experiment_id===id&&r.method===m);
+let page=0,method='pi',unit='model_seed',cell='E06';
+function buttons(items,selected){return '<div class="controls">'+Object.entries(items).map(([k,v])=>'<button data-key="'+k+'" aria-pressed="'+(k===selected)+'">'+v+'</button>').join('')+'</div>'}
+function mapView(){
+ const rows=data.age_rank_map.filter(r=>r.method===method), r=rows.find(x=>x.scenario===cell);
+ return buttons(methods,method)+table(['Категории / целевая корреляция','0,1','0,5','0,8'],ks.map(k=>[k,...rows.filter(x=>+x.cardinality===k).map(x=>'<button data-cell="'+x.scenario+'" aria-pressed="'+(cell===x.scenario)+'">'+fmt(x.mean_rank)+'</button>')]),'heat')+
+ '<div id="detail"><b>'+cell+'</b> · Место возраста от '+fmt(r.min_rank,0)+' до '+fmt(r.max_rank,0)+' за пять повторов. Фактическая корреляция на тесте '+fmt(r.test_pearson,3)+'.</div><small>Выберите ячейку. Меньшее число означает более высокое место. Цвет отражает место относительно базового рейтинга метода.</small>';
+}
+function direct(){
+ const rows=data.rank_distance.filter(r=>r.unit===unit);
+ return buttons({model_seed:'Пять повторов',fold:'Пять разбиений'},unit)+table(['Средний сдвиг по модулю','MDI','PI','MDI-OOB'],['K','R2','R10','R50'].map((c,i)=>[i?'Связь 0,8 вместо шума, K = '+ks[i-1]:'Шум, от 2 до 50 категорий',...Object.keys(methods).map(m=>{const x=rows.find(v=>v.method===m&&v.contrast===c);return fmt(x.mean,2)+' ± '+fmt(x.std,2)})]))+
+ '<small>Среднее ± стандартное отклонение, в позициях. Сравниваем одни и те же 13 признаков попарно. Это чувствительность порядка, а не ошибка относительно истинного рейтинга.</small>';
+}
+const pages=[
+()=>'<div class="hero">'+fmt(metric('N03').rank_mean)+'</div><h2>Среднее место шума среди 14 признаков по MDI</h2><p>Как число категорий и корреляция меняют оценку важности признаков в случайном лесе?</p><small>Feature Importance Bias Lab · Кардиологические данные UCI Cleveland</small>',
+()=>table(['Условие','Что происходит в модели','Риск для исследователя'],[['Много уникальных значений','Дерево проверяет больше порогов','Случайный столбец попадает в число лидеров'],['Два похожих показателя','Один сохраняет информацию при перемешивании другого','Вклад каждого по отдельности кажется небольшим']])+'<p>Проверяем, какой эффект сильнее меняет позиции признаков.</p>',
+()=>table(['Гипотеза','Ожидаемый результат','Как проверяем'],[['H1','MDI шума растёт','Меняем число категорий с 2 до 50'],['H2','PI возраста снижается','Сравниваем сильную связь с шумом при том же числе категорий'],['H3','Снижение PI зависит от числа категорий','Сравниваем величину снижения при 2 и 50 категориях']]),
+()=>table(['Метод','Что измеряет','На что обратить внимание'],[[link('https://doi.org/10.1186/1471-2105-8-25','MDI · Strobl, 2007'),'Уменьшение неоднородности в деревьях','Число возможных порогов'],[link('https://doi.org/10.1186/1471-2105-9-307','PI · Strobl, 2008'),'Падение ROC-AUC после перемешивания признака','Похожие признаки заменяют друг друга'],[link('https://papers.neurips.cc/paper_files/paper/2019/hash/702cafa3bb4c9c86e4a3b6834b45aedd-Abstract.html','MDI-OOB · Li, 2019'),'Вклад разбиений на данных вне обучающей выборки дерева','Возможны отрицательные оценки']])+'<small>Публикации открываются по ссылкам. В эксперименте использована обычная PI. Абсолютные значения трёх методов имеют разные шкалы.</small>',
+()=>'<h2>'+link('https://doi.org/10.24432/C52P4X','UCI Heart Disease · Cleveland')+'</h2>'+bar('Обучение','242',242/303*100)+bar('Тест','61',61/303*100)+'<p>13 исходных признаков. Задача модели — определить наличие заболевания. Пропуски заполняли по обучающей выборке.</p><small>Random Forest · 100 деревьев · 30 перестановок на признак · средняя ROC-AUC базовой модели 0,951</small>',
+()=>table(['Сценарии','Что добавили','Обучений'],[['E00','Только исходные признаки',5],['E01–E09','Три уровня кардинальности и три уровня корреляции',45],['N01–N03','Независимый шум с 2, 10 и 50 категориями',15],['U01–U03','U-образную зависимость от возраста',15]])+'<p>16 сценариев × 5 повторов. Во всех повторах состав тестовой выборки одинаковый.</p>',
+()=>table(['Где помогал ИИ','Как команда проверяла результат'],[['Обзор литературы','Сверяли определения методов с первоисточниками'],['Разработка кода','Сравнивали собственный расчёт MDI со scikit-learn'],['Анализ результатов','Пересчитывали ранги и сопоставляли графики с таблицами']])+'<p>80 запусков × 3 метода = <b>240 проверяемых сравнений</b></p><small>Проверка из каталога проекта · python -m src.audit_results --check-only</small>',
+()=>'<p>Средняя MDI независимого шума за пять повторов</p>'+ks.map((k,i)=>{const x=metric('N0'+(i+1));return bar(k+' кат. · '+fmt(x.rank_mean)+' место',fmt(x.importance_mean,4),x.importance_mean*1250)}).join('')+'<p><b>H1 получила поддержку.</b> Шум поднялся на 6,8 места среди 14 признаков.</p><small>Длина полосы показывает MDI. В каждом сценарии добавлен один случайный столбец.</small>',
+mapView,
+()=>table(['Категории','Пара сценариев','Изменение PI возраста','Сдвиг места'],ks.map((k,i)=>{const pair='E0'+3*(i+1)+'-N0'+(i+1),r=data.contrasts.find(x=>x.pair===pair&&x.method==='pi');return [k,pair,fmt(r.age_shift_mean,5),'↓ '+fmt(r.age_rank_shift_mean)]}))+'<p><b>H2 получила поддержку.</b> При целевой корреляции 0,8 средняя PI возраста ниже, чем при независимом шуме.</p><small>Сдвиг места среди 13 исходных признаков. Изменение PI измерено в единицах ROC-AUC.</small>',
+direct,
+()=>'<p>Новый признак зависит от квадрата отклонения возраста от 56 лет. До добавления шума 46 и 66 лет дают одно значение.</p>'+bar('Шум · 50 кат.',fmt(metric('N03').importance_mean,4),metric('N03').importance_mean*1250)+bar('U-связь · 50 кат.',fmt(metric('U03').importance_mean,4),metric('U03').importance_mean*1250)+'<small>Полосы показывают среднюю MDI. Для непрерывного признака до разбиения на категории коэффициент Спирмена на обучении равен −0,24.</small>',
+()=>'<p>Ещё 65 обучений. MDI шума выросла во всех пяти разбиениях, его среднее место улучшилось с 12,8 до 8,8.</p>'+table(['Категории','Среднее изменение PI возраста','Снижение по разбиениям'],ks.map(k=>{const x=data['sensitivity/contrasts'].find(r=>r.outcome==='age_pi'&&r.contrast==='dependence_at_k'+k+'_r0.8_minus_noise');return [k,fmt(x.mean,5),x.negative+' из 5']}))+'<small><b>H3 не подтверждена.</b> Разность эффектов при 50 и 2 категориях составила −0,00020 ROC-AUC. Знак менялся между разбиениями.</small>',
+()=>table(['Если в данных…','Что проверить'],[['Много значений у признака','Сопоставить MDI с PI на тесте и MDI-OOB'],['Связанные показатели','Перемешать пару совместно и сравнить с индивидуальной PI'],['Слабая корреляция','Построить график и проверить нелинейную связь']])+'<p>Одна когорта, одна модель, синтетические связи. Клиническая значимость отдельных биомаркеров остаётся открытым вопросом.</p>',
+()=>'<p>Задача для студента. У признака десять категорий. Что произойдёт с местом возраста по PI, если увеличить корреляцию с 0,5 до 0,8?</p><div class="controls"><button data-answer="up">Поднимется</button><button data-answer="same">Останется тем же</button><button data-answer="down">Опустится</button></div><p id="feedback" aria-live="polite"></p><small>Пример по данным исследования. В CardioRank есть интерактивная карта и курс Python с автоматической проверкой. '+link(repo,'Код проекта')+' · '+link('https://unc-ai-feature-importance.streamlit.app/','Графики Streamlit')+'</small>',
+()=>table(['Участник','Проверяемый результат'],[['Варвара Семисотова','Объединение модулей проекта'],['Мария Плеханова','Подготовка Cleveland и синтетических признаков'],['Екатерина Деткина','Обучение моделей и расчёт важности'],['Виктория Кудрина','Парные сравнения и интерпретация результатов'],['Александра Широкова','Независимый пересчёт и тесты'],['Арина Улитина','Интерактивные графики и фильтры']])+'<small>'+link(repo+'/blob/main/BACKLOG.md','История задач и вклада команды')+'</small>',
+()=>'<h2>Рост MDI шума повторился на всех пяти разбиениях.</h2><p>Связь с другим признаком в среднем снижала PI возраста. Сила перестановки остальных признаков зависела от метода и условий.</p><p><b>Перед отбором признаков проверьте число категорий и возможное дублирование информации.</b></p><small>'+link(repo,'github.com/varvaras888/UNC_AI_1')+' · Ellevater</small>'
+];
+data.steps.forEach(([time,title],i)=>el('jump').add(new Option((i+1)+' · '+title,i)));
+function show(n){
+ page=Math.max(0,Math.min(n,pages.length-1));
+ const [t,title,notes]=data.steps[page];
+ el('heading').textContent=title;el('notes').textContent=notes;el('jump').value=page;
+ el('counter').textContent=(page+1)+' / 17   ·   '+t+' из 7:00';
+ el('progress').value=page+1;
+ el('back').disabled=page===0;el('next').disabled=page===16;
+ el('view').innerHTML=pages[page]();
+ if(page===8)document.querySelectorAll('[data-cell]').forEach(b=>{
+ const x=data.age_rank_map.find(r=>r.method===method&&r.scenario===b.dataset.cell);
+ b.parentNode.style.backgroundColor='rgba(12,134,119,'+Math.max(.05,Math.min(.5,.2+x.mean_rank_shift*.13))+')';
+ });
+}
+el('view').onclick=e=>{
+ const d=e.target.dataset;
+ if(d.key){if(page===8)method=d.key;else unit=d.key;show(page)}
+ if(d.cell){cell=d.cell;show(page)}
+ if(d.answer)el('feedback').textContent=(d.answer==='down'?'Верно. ':'Проверьте строку с 10 категориями. ')+'Среднее место изменилось с 6,4 до 8,0. Меньшее число означает более высокое место.';
+};
+el('jump').onchange=e=>show(+e.target.value);
+el('next').onclick=()=>show(page+1);el('back').onclick=()=>show(page-1);
+el('speak').onclick=()=>{el('notes').hidden=!el('notes').hidden;el('speak').textContent=el('notes').hidden?'Текст речи':'Скрыть текст'};
+el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.onfullscreenchange=()=>el('full').textContent=document.fullscreenElement?'Выйти из показа':'На весь экран';
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')show(page+1);if(e.key==='ArrowLeft')show(page-1)};
+show(0);
+</script></html>
