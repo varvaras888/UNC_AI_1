@@ -1,0 +1,69 @@
+.mobile-menu { display:none }
+@media (max-width:760px) {
+  .workspace { display:block }
+  .landing { padding:14px clamp(14px,4vw,24px) 28px }
+  .sidebar, .landing-header {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:10px;
+    padding:0 0 14px;
+    border-bottom:1px solid var(--line);
+  }
+  .sidebar { padding:14px }
+  .sidebar .brand, .landing-header .brand { padding:0; gap:8px; font-size:clamp(14px,4vw,17px) }
+  .mobile-menu {
+    display:block;
+    min-height:44px;
+    padding:0 12px;
+    background:transparent;
+    border:1px solid #805e72;
+    border-radius:10px;
+    color:var(--ink);
+    font-size:15px;
+  }
+  .mobile-menu[aria-expanded=true] { color:var(--blue); border-color:currentColor }
+  .sidebar > :not(.brand,.mobile-menu), .landing-header nav { grid-column:1/-1; min-width:0 }
+  .mobile-menu[aria-expanded=false] ~ * { display:none !important }
+  .landing-header nav { display:grid; grid-template-columns:repeat(2,1fr); gap:4px }
+  .landing-header nav a, .sidebar .source, .sidebar .course-nav a {
+    display:flex;
+    align-items:center;
+    min-height:44px;
+    padding:6px 8px;
+    border-radius:7px;
+    background:#301326;
+    text-decoration:none;
+  }
+  .sidebar .course-nav { max-height:none }
+  .sidebar .navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .nav-group div { display:grid; grid-template-columns:repeat(2,1fr) }
+  .sidebar .run-link { min-height:44px; background:#301326 }
+  .run-link span { display:none }
+  main { padding:20px 4vw; overflow-wrap:anywhere }
+  .topline, footer, .landing-note { flex-wrap:wrap }
+  .landing .hero { margin:24px 0 16px; padding:0 }
+  .landing .hero h1 { text-wrap:balance }
+  .landing .hero::after, .landing .hero .dancer {
+    position:static; transform:none; width:min(68%,250px); align-self:center; margin:4px auto;
+  }
+  .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 8px }
+  .landing .metrics .metric { padding:4px 10px }
+  .path-grid { grid-template-columns:1fr }
+  .path-card .primary { width:100%; text-align:center; padding:13px 10px }
+  button, select, .step-tabs a, .primary, .secondary { min-height:44px }
+  select, textarea, input { font-size:16px; max-width:100% }
+  .lab h1 { margin-top:22px; font-size:clamp(1.65rem,7.4vw,2rem) }
+  #views { gap:6px; border:0 }
+  #views a {
+    display:grid; place-items:center; flex:1 0 auto; padding:8px;
+    min-height:44px; background:#301326; border:1px solid transparent; border-radius:9px;
+  }
+  #views a[aria-current] { background:#ff8077; color:#190314; font-weight:650 }
+  .lab .controls { margin:20px 0 24px }
+  .lab .controls select { width:100% }
+  #heatmap table, table#heatmap { min-width:0 }
+  #heatmap td, #heatmap th { padding:10px 4px; text-align:center }
+  .table-wrap, pre { max-width:100%; overflow:auto }
+}
+@media (max-width:760px) { #data-files .controls label { flex-basis:100% } }
